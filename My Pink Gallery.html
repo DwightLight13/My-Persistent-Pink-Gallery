@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Persistent Pink Gallery</title>
+  <style>
+    body {
+      background: #ffe6f0;
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      padding: 0;
+      color: #880e4f;
+    }
+
+    header {
+      background: #f8bbd0;
+      text-align: center;
+      padding: 1.5rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 2.5rem;
+    }
+
+    .upload-section {
+      padding: 2rem 1rem;
+      text-align: center;
+      background: #fce4ec;
+    }
+
+    .upload-section input,
+    .upload-section textarea {
+      margin: 0.5rem auto;
+      display: block;
+      padding: 0.5rem;
+      border-radius: 5px;
+      border: 1px solid #f48fb1;
+      width: 80%;
+      max-width: 500px;
+      font-size: 1rem;
+    }
+
+    .upload-section button {
+      margin-top: 1rem;
+      background: #ec407a;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .upload-section button:hover {
+      background: #d81b60;
+    }
+
+    .section-title {
+      font-size: 1.8rem;
+      margin: 1rem;
+      text-align: center;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 1rem;
+      padding: 1rem;
+    }
+
+    .gallery-item {
+      background: #fff0f5;
+      border: 2px solid #f48fb1;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      overflow: hidden;
+      text-align: center;
+      padding: 0.5rem;
+    }
+
+    .gallery-item img,
+    .gallery-item video {
+      width: 100%;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .gallery-item h3 {
+      margin: 0.5rem 0 0.2rem;
+    }
+
+    .gallery-item p {
+      font-size: 0.9rem;
+      color: #6a1b3e;
+      margin-bottom: 0.5rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      background: #f8bbd0;
+      font-size: 0.9rem;
+    }
+
+    #lightbox {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    #lightbox img,
+    #lightbox video {
+      max-width: 90%;
+      max-height: 80%;
+      border: 4px solid white;
+      border-radius: 10px;
+    }
+
+    .clear-btn {
+      margin-top: 1rem;
+      background: transparent;
+      border: 2px solid #ec407a;
+      color: #ec407a;
+    }
+
+    .clear-btn:hover {
+      background: #f8bbd0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>My Persistent Pink Gallery</h1>
+</header>
+
+<section class="upload-section">
+  <h2> Add Photo or Video</h2>
+  <input type="text" id="mediaTitle" placeholder="Enter title (optional)">
+  <textarea id="mediaDescription" placeholder="Enter description (optional)"></textarea>
+  <input type="file" id="fileInput" accept="image/*,video/*" multiple>
+  <button onclick="addMedia()">Upload to Gallery</button>
+  <button class="clear-btn" onclick="clearGallery()">Clear Gallery</button>
+</section>
+
+<h2 class="section-title"> Photos</h2>
+<section class="gallery" id="imageGallery"></section>
+
+<h2 class="section-title"> Videos</h2>
+<section class="gallery" id="videoGallery"></section>
+
+<div id="lightbox" onclick="hideLightbox()"></div>
+
+<footer>
+  &copy; 2025 Persistent Pink Gallery by You Rhadz Dwight A. Bejar
+</footer>
+
+<script>
+  const fileInput = document.getElementById("fileInput");
+  const imageGallery = document.getElementById("imageGallery");
+  const videoGallery = document.getElementById("videoGallery");
+  const lightbox = document.getElementById("lightbox");
+
+  let galleryData = JSON.parse(localStorage.getItem("pinkGallery")) || [];
+
+  function renderGallery() {
+    imageGallery.innerHTML = "";
+    videoGallery.innerHTML = "";
+
+    galleryData.forEach(item => {
+      const div = document.createElement("div");
+      div.classList.add("gallery-item");
+
+      if (item.title) {
+        const titleEl = document.createElement("h3");
+        titleEl.textContent = item.title;
+        div.appendChild(titleEl);
+      }
+
+      if (item.description) {
+        const descEl = document.createElement("p");
+        descEl.textContent = item.description;
+        div.appendChild(descEl);
+      }
+
+      if (item.type === "image") {
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.onclick = () => showLightbox(img.src, "img");
+        div.appendChild(img);
+        imageGallery.appendChild(div);
+      } else if (item.type === "video") {
+        const video = document.createElement("video");
+        video.src = item.src;
+        video.controls = true;
+        video.onclick = () => showLightbox(video.src, "video");
+        div.appendChild(video);
+        videoGallery.appendChild(div);
+      }
+    });
+  }
+
+  function addMedia() {
+    const files = fileInput.files;
+    const title = document.getElementById("mediaTitle").value;
+    const desc = document.getElementById("mediaDescription").value;
+
+    Array.from(files).forEach(file => {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const mediaType = file.type.startsWith("image") ? "image" : "video";
+        const mediaObj = {
+          type: mediaType,
+          src: e.target.result,
+          title: title,
+          description: desc
+        };
+        galleryData.push(mediaObj);
+        localStorage.setItem("pinkGallery", JSON.stringify(galleryData));
+        renderGallery();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    fileInput.value = "";
+    document.getElementById("mediaTitle").value = "";
+    document.getElementById("mediaDescription").value = "";
+  }
+
+  function showLightbox(src, type) {
+    lightbox.innerHTML = '';
+    const media = type === 'img'
+      ? document.createElement("img")
+      : document.createElement("video");
+    media.src = src;
+    if (type === 'video') media.controls = true;
+    lightbox.appendChild(media);
+    lightbox.style.display = "flex";
+  }
+
+  function hideLightbox() {
+    lightbox.style.display = "none";
+  }
+
+  function clearGallery() {
+    if (confirm("Are you sure you want to delete all saved files?")) {
+      localStorage.removeItem("pinkGallery");
+      galleryData = [];
+      renderGallery();
+    }
+  }
+
+  // On page load
+  renderGallery();
+</script>
+
+</body>
+</html>
